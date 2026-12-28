@@ -10,6 +10,8 @@ function App() {
           Edit <code>src/App.jsx</code> and save to reload.
 
           Code Edited
+
+          new changes
         </p>
         <a
           className="App-link"
