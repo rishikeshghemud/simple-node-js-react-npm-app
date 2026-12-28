@@ -1,25 +1,49 @@
 pipeline {
     agent any
 
+    environment {
+        IMAGE_NAME = "rishikeshvidasmigmail/simple-react-app"
+    }
+
     stages {
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
-        stage('Install Dependencies') {
+        stage('Install & Test') {
             steps {
-                sh 'npm ci'
+                sh '''
+                    npm ci
+                    CI=true npm test
+                '''
             }
         }
-        stage('Run Unit Tests') {
+        stage('Build Docker Image') {
             steps {
-                sh 'CI=true npm test'
+                sh "docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} -t ${IMAGE_NAME}:latest ."
+            }
+        }
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-creds',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_PASS'
+                )]) {
+                    sh '''
+                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker push ${IMAGE_NAME}:${BUILD_NUMBER}
+                        docker push ${IMAGE_NAME}:latest
+                        docker logout
+                    '''
+                }
             }
         }
     }
     post {
         always {
+            sh "docker rmi ${IMAGE_NAME}:${BUILD_NUMBER} || true"
             cleanWs()
         }
     }
